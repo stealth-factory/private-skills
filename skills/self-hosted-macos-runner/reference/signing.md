@@ -23,16 +23,22 @@ user per runner instance, which costs a logged-in GUI session each.
 - name: Take signing lock
   run: |
     LOCK=/tmp/ci-signing.lock
-    owner="$GITHUB_RUN_ID-$GITHUB_JOB"
+    # GITHUB_JOB is the workflow job name, so every matrix leg shares it.
+    # strategy.job-index is unique per leg. A leg that never got the lock
+    # must not compute the holder's owner and remove it.
+    owner="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB-${{ strategy.job-index }}"
     got=0
     hold=0
     release_if_ours() {
       # Until the owner file is confirmed, remove a directory this attempt created
       # if its owner is missing or ours. After that, the release step removes it.
-      # Never remove a lock whose owner is another job.
+      # Never remove a lock whose owner is another job. got is consumed so a
+      # second call (TERM then EXIT) cannot remove a lock created in between.
       [ "$hold" = 1 ] && return 0
+      [ "$got" = 1 ] || return 0
+      got=0
       recorded=$(cat "$LOCK/owner" 2>/dev/null || true)
-      if [ "$got" = 1 ] && { [ -z "$recorded" ] || [ "$recorded" = "$owner" ]; }; then
+      if [ -z "$recorded" ] || [ "$recorded" = "$owner" ]; then
         rm -rf "$LOCK"
       fi
     }
@@ -69,7 +75,7 @@ user per runner instance, which costs a logged-in GUI session each.
   if: always()
   run: |
     LOCK=/tmp/ci-signing.lock
-    owner="$GITHUB_RUN_ID-$GITHUB_JOB"
+    owner="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB-${{ strategy.job-index }}"
     if [ "$(cat "$LOCK/owner" 2>/dev/null || true)" = "$owner" ]; then
       rm -rf "$LOCK"
     fi
@@ -177,6 +183,12 @@ The lock is per Mac. It does not cover a certificate prune run from another
 machine (for example a scheduled Linux job that revokes old certificates for
 the Apple team). Run a prune only while no signing job is
 running anywhere for that team, and hold new ones until it finishes.
+
+If the runner dies and leaves the lock, remove it only after that run is no
+longer signing. Also revoke the development certificates that run left behind
+(the Apple certificates workflow in `xcode-vercel-release-tracks`) and delete
+provisioning profiles it added. The next job's baseline keeps whatever is
+still there.
 
 The runner always runs as its own macOS user, including when the Mac is only
 a build box. Development builds use a different account.

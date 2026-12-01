@@ -179,6 +179,8 @@ describe("TestFlight certificate clean-up", () => {
     assert.match(job, /group: testflight-signing-\$\{\{ github\.repository \}\}/);
     assert.match(job, /timeout-minutes: 120/);
     assert.match(job, /seq 1 900/);
+    assert.match(job, /\[ "\$got" = 1 \] \|\| return 0\n\s+got=0/);
+    assert.match(job, /matrix\.platform/);
     assert.match(job, /certs\.before\.ok/);
     assert.match(job, /profiles\.before\.ok/);
     assert.doesNotMatch(job, /security delete-identity[^\n]*\|\|/);

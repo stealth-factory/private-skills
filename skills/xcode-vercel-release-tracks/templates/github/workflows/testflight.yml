@@ -126,9 +126,9 @@ jobs:
     concurrency:
       group: testflight-signing-${{ github.repository }}
       cancel-in-progress: false
-    # self-hosted is required. MACOS_RUNS_ON is used only when that JSON array contains it.
-    # An old hosted fallback ("macos-26" or ["macos-26"]) is ignored, not scheduled.
-    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(vars.MACOS_RUNS_ON, 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
+    # self-hosted must be an exact label in the JSON array. A substring such as
+    # self-hosted-mac does not count. An old hosted fallback is ignored.
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     # 75 minutes of lock wait for another repository, plus this archive and upload.
     timeout-minutes: 120
     strategy:
@@ -192,16 +192,31 @@ jobs:
           trap release_if_ours EXIT
           trap 'release_if_ours; exit 1' INT TERM
           for _ in $(seq 1 900); do
-            if mkdir "$LOCK" 2>/dev/null; then got=1; break; fi
+            # Ignore cancel across mkdir and the owner write. A signal in that
+            # gap leaves a directory with no owner file, which the release step
+            # cannot identify. The wait below has the trap again.
+            trap '' INT TERM
+            if mkdir "$LOCK" 2>/dev/null; then
+              got=1
+              if ! printf '%s\n' "$owner" > "$LOCK/owner"; then
+                rm -rf "$LOCK"
+                got=0
+                trap release_if_ours EXIT
+                trap 'release_if_ours; exit 1' INT TERM
+                echo "::error::Could not record the signing lock owner in $LOCK/owner."
+                exit 1
+              fi
+              trap release_if_ours EXIT
+              trap 'release_if_ours; exit 1' INT TERM
+              break
+            fi
+            trap release_if_ours EXIT
+            trap 'release_if_ours; exit 1' INT TERM
             sleep 5
           done
           # Never evict by age: a slow upload still holds the keychain.
           if [ "$got" != 1 ]; then
             echo "::error::Signing lock held by $(cat "$LOCK/owner" 2>/dev/null || echo unknown) for 75+ minutes. If that run has finished, remove $LOCK on the Mac and re-run."
-            exit 1
-          fi
-          if ! printf '%s\n' "$owner" > "$LOCK/owner"; then
-            echo "::error::Could not record the signing lock owner in $LOCK/owner."
             exit 1
           fi
           if [ "$(cat "$LOCK/owner" 2>/dev/null || true)" != "$owner" ]; then

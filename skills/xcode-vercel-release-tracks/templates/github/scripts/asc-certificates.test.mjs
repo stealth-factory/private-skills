@@ -172,13 +172,13 @@ describe("TestFlight certificate clean-up", () => {
     assert.doesNotMatch(testflight, /runs-on:\s*macos-/);
     assert.match(
       job,
-      /runs-on: \$\{\{ fromJSON\(vars\.MACOS_RUNS_ON && contains\(vars\.MACOS_RUNS_ON, 'self-hosted'\) && vars\.MACOS_RUNS_ON \|\| '\["self-hosted","macOS","ARM64"\]'\) \}\}/,
+      /runs-on: \$\{\{ fromJSON\(vars\.MACOS_RUNS_ON && contains\(fromJSON\(vars\.MACOS_RUNS_ON\), 'self-hosted'\) && vars\.MACOS_RUNS_ON \|\| '\["self-hosted","macOS","ARM64"\]'\) \}\}/,
     );
     assert.match(job, /actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7\.1\.0/);
     assert.match(job, /node-version: 22/);
     assert.match(job, /group: testflight-signing-\$\{\{ github\.repository \}\}/);
     assert.match(job, /timeout-minutes: 120/);
-    assert.match(job, /seq 1 900/);
+    assert.match(job, /trap '' INT TERM/);
     assert.match(job, /\[ "\$got" = 1 \] \|\| return 0\n\s+got=0/);
     assert.match(job, /matrix\.platform/);
     assert.match(job, /certs\.before\.ok/);

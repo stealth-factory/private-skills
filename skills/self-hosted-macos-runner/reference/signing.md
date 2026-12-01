@@ -45,7 +45,25 @@ user per runner instance, which costs a logged-in GUI session each.
     trap release_if_ours EXIT
     trap 'release_if_ours; exit 1' INT TERM
     for _ in $(seq 1 900); do   # wait up to 75 minutes
-      if mkdir "$LOCK" 2>/dev/null; then got=1; break; fi
+      # Ignore cancel across mkdir and the owner write so that gap cannot
+      # leave a directory with no owner file. The wait has the trap again.
+      trap '' INT TERM
+      if mkdir "$LOCK" 2>/dev/null; then
+        got=1
+        if ! printf '%s\n' "$owner" > "$LOCK/owner"; then
+          rm -rf "$LOCK"
+          got=0
+          trap release_if_ours EXIT
+          trap 'release_if_ours; exit 1' INT TERM
+          echo "::error::Could not record the signing lock owner in $LOCK/owner."
+          exit 1
+        fi
+        trap release_if_ours EXIT
+        trap 'release_if_ours; exit 1' INT TERM
+        break
+      fi
+      trap release_if_ours EXIT
+      trap 'release_if_ours; exit 1' INT TERM
       sleep 5
     done
     # Never evict by age: a slow upload still holds the keychain. A lock can
@@ -56,7 +74,6 @@ user per runner instance, which costs a logged-in GUI session each.
            "If that run has finished, remove $LOCK on the Mac and re-run."
       exit 1
     fi
-    printf '%s\n' "$owner" > "$LOCK/owner"
     [ "$(cat "$LOCK/owner")" = "$owner" ]
     hold=1
     echo "CI_SIGNING_LOCK=$LOCK" >> "$GITHUB_ENV"

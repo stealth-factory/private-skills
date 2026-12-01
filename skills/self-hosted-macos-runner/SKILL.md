@@ -4,7 +4,7 @@ description: Turn a Mac you own (a Mac mini build box) into a GitHub Actions sel
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.5.1"
+  version: "1.5.2"
 ---
 
 # self-hosted-macos-runner
@@ -115,20 +115,19 @@ commit:
 ```yaml
 jobs:
   build:
-    # self-hosted is required. MACOS_RUNS_ON is a JSON array and is used only
-    # when that array contains "self-hosted", e.g.
-    # '["self-hosted","macOS","<mac-label>"]'. Unset, or set to a hosted label
-    # such as "macos-26" or ["macos-26"]: any self-hosted Apple silicon Mac
-    # in the runner group. A hosted value cannot select a GitHub-hosted runner.
-    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(vars.MACOS_RUNS_ON, 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
+    # self-hosted is required as an exact label. contains() on the raw variable
+    # is a substring check, so fromJSON it first: ["self-hosted-mac"] does not
+    # count. Unset, invalid, or a hosted label such as "macos-26": any
+    # self-hosted Apple silicon Mac in the runner group.
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
 ```
 
 Older copies of this skill told you to point `MACOS_RUNS_ON` at a hosted
 label while a Mac was down. Delete that value, or replace it with a JSON
-array that includes `self-hosted`. A value that does not contain
-`self-hosted` is ignored. When no Mac is online the jobs queue; that is
-intended. Bring a Mac back or point the variable at another self-hosted
-Mac, rather than paying for hosted minutes.
+array whose elements include the exact label `self-hosted`. A label such as
+`self-hosted-mac` does not count, and neither does a hosted value. When no
+Mac is online the jobs queue; that is intended. Bring a Mac back or point the
+variable at another self-hosted Mac, rather than paying for hosted minutes.
 
 `vars` is allowed in `runs-on`; `secrets` is not. Changing the variable needs
 no commit, so the switch works mid-incident. It only affects runs that start

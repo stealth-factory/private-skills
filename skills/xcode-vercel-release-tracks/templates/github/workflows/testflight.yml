@@ -126,9 +126,9 @@ jobs:
     concurrency:
       group: testflight-signing-${{ github.repository }}
       cancel-in-progress: false
-    # self-hosted must be an exact label in the JSON array. A substring such as
-    # self-hosted-mac does not count. An old hosted fallback is ignored.
-    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
+    # JSON array only. A JSON string such as "self-hosted-mac" is ignored, so
+    # contains() cannot treat it as a substring and select that label.
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && startsWith(vars.MACOS_RUNS_ON, '[') && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     # 75 minutes of lock wait for another repository, plus this archive and upload.
     timeout-minutes: 120
     strategy:

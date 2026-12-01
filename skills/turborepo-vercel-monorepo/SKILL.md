@@ -4,7 +4,7 @@ description: Lay out a pnpm + Turborepo monorepo that deploys each app to its ow
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.1.2"
+  version: "1.1.3"
 ---
 
 # turborepo-vercel-monorepo
@@ -76,7 +76,8 @@ and new ones must be too.
    `swift test` and unsigned simulator/macOS builds for app changes only, on
    the team's self-hosted Macs (never GitHub-hosted macOS runners; see the
    `self-hosted-macos-runner` skill). A `MACOS_RUNS_ON` value is ignored unless
-   the parsed array includes the exact label `self-hosted`.
+   the parsed value is a JSON array that includes the exact label `self-hosted`.
+   A JSON string is ignored.
    **Do not make either a required check as they stand:** a workflow skipped
    by its `paths` filter never reports, so a required check from it stays
    pending and blocks every PR that does not touch that side (docs-only PRs

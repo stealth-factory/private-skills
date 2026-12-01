@@ -4,7 +4,7 @@ description: Turn a Mac you own (a Mac mini build box) into a GitHub Actions sel
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.5.2"
+  version: "1.5.3"
 ---
 
 # self-hosted-macos-runner
@@ -115,17 +115,17 @@ commit:
 ```yaml
 jobs:
   build:
-    # self-hosted is required as an exact label. contains() on the raw variable
-    # is a substring check, so fromJSON it first: ["self-hosted-mac"] does not
-    # count. Unset, invalid, or a hosted label such as "macos-26": any
-    # self-hosted Apple silicon Mac in the runner group.
-    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
+    # The value must be a JSON array (it has to start with "["). contains()
+    # after fromJSON then checks exact membership. A JSON string such as
+    # "self-hosted-mac" is a substring match and is ignored, as is ["macos-26"].
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && startsWith(vars.MACOS_RUNS_ON, '[') && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
 ```
 
 Older copies of this skill told you to point `MACOS_RUNS_ON` at a hosted
 label while a Mac was down. Delete that value, or replace it with a JSON
-array whose elements include the exact label `self-hosted`. A label such as
-`self-hosted-mac` does not count, and neither does a hosted value. When no
+array whose elements include the exact label `self-hosted`. The value has
+to start with `[`. A JSON string such as `"self-hosted-mac"` does not count,
+and neither does a hosted value. When no
 Mac is online the jobs queue; that is intended. Bring a Mac back or point the
 variable at another self-hosted Mac, rather than paying for hosted minutes.
 

@@ -4,7 +4,7 @@ description: Set up semantic-versioned releases for an Xcode app shipped through
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.6.2"
+  version: "1.6.3"
 ---
 
 # xcode-vercel-release-tracks

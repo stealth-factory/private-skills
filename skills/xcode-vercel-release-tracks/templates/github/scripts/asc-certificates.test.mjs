@@ -172,7 +172,7 @@ describe("TestFlight certificate clean-up", () => {
     assert.doesNotMatch(testflight, /runs-on:\s*macos-/);
     assert.match(
       job,
-      /runs-on: \$\{\{ fromJSON\(vars\.MACOS_RUNS_ON && contains\(fromJSON\(vars\.MACOS_RUNS_ON\), 'self-hosted'\) && vars\.MACOS_RUNS_ON \|\| '\["self-hosted","macOS","ARM64"\]'\) \}\}/,
+      /runs-on: \$\{\{ fromJSON\(vars\.MACOS_RUNS_ON && startsWith\(vars\.MACOS_RUNS_ON, '\['\) && contains\(fromJSON\(vars\.MACOS_RUNS_ON\), 'self-hosted'\) && vars\.MACOS_RUNS_ON \|\| '\["self-hosted","macOS","ARM64"\]'\) \}\}/,
     );
     assert.match(job, /actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7\.1\.0/);
     assert.match(job, /node-version: 22/);

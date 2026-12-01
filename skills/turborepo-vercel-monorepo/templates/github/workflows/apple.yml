@@ -26,12 +26,24 @@ defaults:
 jobs:
   check:
     name: Test and build
-    runs-on: macos-26
+    # The team's self-hosted Macs only, never GitHub-hosted macOS runners (self-hosted-macos-runner
+    # skill). MACOS_RUNS_ON is used only when the parsed JSON array has the exact
+    # label self-hosted; a substring or a hosted value is ignored. The fork check below is not what protects the Mac: public repositories
+    # stay out of the runner group, because a fork can edit this file.
+    if: github.event.pull_request.head.repo.fork != true
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && startsWith(vars.MACOS_RUNS_ON, '[') && contains(fromJSON(vars.MACOS_RUNS_ON), 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Refuse a GitHub-hosted runner
+        run: |
+          if [ "${RUNNER_ENVIRONMENT}" != "self-hosted" ]; then
+            echo "::error::This job is on ${RUNNER_NAME:-a GitHub-hosted runner} (${RUNNER_ENVIRONMENT:-github-hosted}). macOS jobs run only on the team's self-hosted Macs. Delete MACOS_RUNS_ON unless it is a JSON array that includes the exact self-hosted label."
+            exit 1
+          fi
 
       - name: Show Xcode version
         run: xcodebuild -version
@@ -44,7 +56,7 @@ jobs:
       # Delete for a committed .xcodeproj.
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
 
       - name: Build for iOS Simulator

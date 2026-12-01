@@ -118,7 +118,7 @@ describe("TestFlight certificate clean-up", () => {
       const out = run(["revoke-own", "$DIR/signing.pem"], [other, own], 0, files);
       assert.equal(out.status, 0);
       assert.deepEqual(out.requests, []);
-      assert.match(out.stdout, /::warning::No development certificate in this runner's keychain/);
+      assert.match(out.stdout, /::warning::This job added no development certificate to the Mac's keychain/);
     }
   });
 
@@ -155,9 +155,41 @@ describe("TestFlight certificate clean-up", () => {
     assert.ok(revoke > upload && upload > uploadJob, "revoke runs after the upload");
     assert.ok(revoke < external, "revoke runs in the upload job, on the runner that holds the keychain");
     const step = testflight.slice(testflight.lastIndexOf("- name:", revoke), revoke);
-    assert.match(step, /if: always\(\)/);
+    assert.match(step, /if: always\(\) && env\.CI_SIGNING_LOCK != ''/);
     assert.match(step, /continue-on-error: true/);
-    assert.match(step, /security find-certificate -a -p -c "Apple Development"/);
+    assert.match(step, /certs\.owned\.ok/, "revokes only after a successful ownership snapshot");
+    const record = testflight.slice(testflight.indexOf("- name: Record certificates"), testflight.indexOf("- name: Revoke this build"));
+    assert.match(record, /security find-certificate -a -Z -p -c "Apple Development"/);
+    assert.match(record, /certs\.before/, "the ownership list is the delta from the baseline");
+    assert.match(record, /certs\.before\.ok/);
+    assert.doesNotMatch(record, /\|\| true/);
+
+    // Self-hosted Macs only: never a GitHub-hosted macOS label. A MACOS_RUNS_ON value
+    // is used only when it contains self-hosted. Node is installed before signing.
+    // The signing lock is taken before the API key is installed and released by the
+    // job's last step. Cleanup does not hide a failed delete-identity.
+    const job = testflight.slice(uploadJob, external);
+    assert.doesNotMatch(testflight, /runs-on:\s*macos-/);
+    assert.match(
+      job,
+      /runs-on: \$\{\{ fromJSON\(vars\.MACOS_RUNS_ON && startsWith\(vars\.MACOS_RUNS_ON, '\['\) && contains\(fromJSON\(vars\.MACOS_RUNS_ON\), 'self-hosted'\) && vars\.MACOS_RUNS_ON \|\| '\["self-hosted","macOS","ARM64"\]'\) \}\}/,
+    );
+    assert.match(job, /actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7\.1\.0/);
+    assert.match(job, /node-version: 22/);
+    assert.match(job, /group: testflight-signing-\$\{\{ github\.repository \}\}/);
+    assert.match(job, /timeout-minutes: 120/);
+    assert.match(job, /trap '' INT TERM/);
+    assert.match(job, /\[ "\$got" = 1 \] \|\| return 0\n\s+got=0/);
+    assert.match(job, /matrix\.platform/);
+    assert.match(job, /certs\.before\.ok/);
+    assert.match(job, /profiles\.before\.ok/);
+    assert.doesNotMatch(job, /security delete-identity[^\n]*\|\|/);
+    assert.doesNotMatch(job, /security delete-certificate/);
+    const lock = job.indexOf("- name: Take signing lock");
+    assert.ok(lock > -1 && lock < job.indexOf("- name: Install API key"), "lock taken before the key is installed");
+    assert.ok(job.indexOf("actions/setup-node") < lock, "Node is installed before the lock, so revocation can run");
+    const steps = job.split("\n      - name: ");
+    assert.match(steps.at(-1), /^Release signing lock\n\s+if: always\(\)/);
 
     const prune = readFileSync(join(ROOT, ".github", "workflows", "apple-certificates.yml"), "utf8");
     assert.match(prune, /workflow_dispatch/);

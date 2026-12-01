@@ -27,9 +27,11 @@ jobs:
   check:
     name: Test and build
     # The team's self-hosted Macs only, never GitHub-hosted macOS runners (self-hosted-macos-runner
-    # skill). MACOS_RUNS_ON (JSON) narrows the labels. Fork PRs never run on them.
+    # skill). MACOS_RUNS_ON is used only when that JSON array contains "self-hosted"; a hosted
+    # value is ignored. The fork check below is not what protects the Mac: public repositories
+    # stay out of the runner group, because a fork can edit this file.
     if: github.event.pull_request.head.repo.fork != true
-    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(vars.MACOS_RUNS_ON, 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

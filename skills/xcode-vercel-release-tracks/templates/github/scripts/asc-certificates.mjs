@@ -16,8 +16,10 @@
 //
 // revoke-own matches by serial number, so it never touches a certificate that
 // another job, or another repository building on the same Apple team, is still
-// signing with. The workflow's baseline is taken under a machine-wide signing
-// lock, because the concurrency group only covers one repository.
+// signing with. The workflow records that serial only after a successful
+// keychain snapshot taken under the machine-wide signing lock, and only for
+// certificates added since the snapshot. The concurrency group covers one
+// repository; the lock covers the Mac. The runner account does no other signing.
 //
 // Only development certificates whose name says "Created via API" are ever
 // revoked. A certificate Xcode made on a person's Mac carries that person's

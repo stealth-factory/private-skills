@@ -4,7 +4,7 @@ description: Turn a Mac you own (a Mac mini build box) into a GitHub Actions sel
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # self-hosted-macos-runner
@@ -25,7 +25,7 @@ and then postponed, not cancelled.
 | Question | Default | Why |
 | --- | --- | --- |
 | Org-level or repo-level runner? | **Org**, in a runner group limited to selected repos | one Mac serves several app repos; the group is the access control |
-| Public repos allowed in the group? | **No**, unless the repo has Apple CI and no other home | anyone can open a PR on a public repo; a self-hosted runner executes it on your Mac. A public repo in the group must skip fork PRs on every Mac job (see "Public repositories") |
+| Public repos allowed in the group? | **No** | `pull_request` runs the workflow from the merge commit, so a fork can delete a skip condition. The runner group is the control, and a pull request cannot edit it. A public repo that needs Apple CI uses a private repository for those jobs |
 | How many instances? | 2–3 on an M-series Mac mini with 16 GB+ | one instance runs one job; an iPhone + iPad matrix otherwise queues |
 | Which jobs move? | builds, unit tests, UI tests, screenshots, TestFlight | Linux jobs stay hosted; they are cheap |
 | Fallback when the Mac is off? | **another self-hosted Mac**, never GitHub-hosted | a repo variable switches `runs-on` between Macs; see "Switchable runs-on" |
@@ -77,8 +77,10 @@ ACTIONS_RUNNER_INPUT_TOKEN="$RUNNER_TOKEN" ./config.sh --unattended \
 - `svc.sh` installs a **LaunchAgent** under `~/Library/LaunchAgents`, so it
   starts at login, not at boot. That is what simulators need; it is also why
   auto-login matters.
-- Run the runner as a **dedicated macOS user** if the Mac is also someone's
-  workstation. Jobs can read anything that user can read.
+- Run the runner as its **own macOS user**, including on a machine that is only a
+  build box. Jobs can read anything that user can read, and upload cleanup
+  treats new certificates in that user's keychain as the job's. Development
+  builds use a different account (see "Develop on the Mac").
 
 Prepare the Mac once:
 
@@ -87,7 +89,7 @@ sudo xcode-select -s /Applications/Xcode.app
 sudo xcodebuild -license accept
 xcodebuild -runFirstLaunch
 xcodebuild -downloadPlatform iOS            # plus watchOS etc. as needed
-brew install xcodegen                       # whatever the workflows install per job
+brew install xcodegen node                # node 20+: asc-certificates.mjs revokes CI certificates. testflight.yml also runs actions/setup-node
 sudo pmset -a sleep 0 disksleep 0 autorestart 1   # never sleep; restart after power loss
 ```
 
@@ -113,15 +115,20 @@ commit:
 ```yaml
 jobs:
   build:
-    # Repo variable MACOS_RUNS_ON, as JSON, narrows the labels, e.g.
-    # '["self-hosted","macOS","<mac-label>"]'. Unset: any self-hosted Apple
-    # silicon Mac in the runner group.
-    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
+    # self-hosted is required. MACOS_RUNS_ON is a JSON array and is used only
+    # when that array contains "self-hosted", e.g.
+    # '["self-hosted","macOS","<mac-label>"]'. Unset, or set to a hosted label
+    # such as "macos-26" or ["macos-26"]: any self-hosted Apple silicon Mac
+    # in the runner group. A hosted value cannot select a GitHub-hosted runner.
+    runs-on: ${{ fromJSON(vars.MACOS_RUNS_ON && contains(vars.MACOS_RUNS_ON, 'self-hosted') && vars.MACOS_RUNS_ON || '["self-hosted","macOS","ARM64"]') }}
 ```
 
-The default and every value of the variable name self-hosted labels only.
-When no Mac is online the jobs queue; that is intended. Bring a Mac back or
-point the variable at another one, rather than paying for hosted minutes.
+Older copies of this skill told you to point `MACOS_RUNS_ON` at a hosted
+label while a Mac was down. Delete that value, or replace it with a JSON
+array that includes `self-hosted`. A value that does not contain
+`self-hosted` is ignored. When no Mac is online the jobs queue; that is
+intended. Bring a Mac back or point the variable at another self-hosted
+Mac, rather than paying for hosted minutes.
 
 `vars` is allowed in `runs-on`; `secrets` is not. Changing the variable needs
 no commit, so the switch works mid-incident. It only affects runs that start
@@ -138,16 +145,20 @@ running the binary. Do not keep a hosted `macos-*-intel` job for it.
 
 ### Public repositories
 
-Self-hosted runners on a public repo execute whatever a PR contains. If a
-public repo needs Apple CI, keep GitHub's org-level restrictions on outside
-contributors on, and make every Mac job skip fork PRs:
+Do not put a public repository in this runner group. Leave **Allow public
+repositories** off. That setting is outside any workflow file, which is the
+only place it is safe: `pull_request` runs the workflow from the merge
+commit, so a fork can delete an `if:` or add its own job, and GitHub's
+approval for first-time outside contributors does not cover everyone who can
+already run workflows.
 
-```yaml
-    if: github.event.pull_request.head.repo.fork != true
-```
+An `if: github.event.pull_request.head.repo.fork != true` in a workflow only
+skips a fork when the repository's own copy of that file is the one that
+runs. It does not protect the Mac. Some templates still have it so a fork of
+a private repo does not take a runner; it is not a control.
 
-Fork PRs then get no macOS checks; a maintainer re-runs the change from a
-branch in the repo when it needs one. Never trigger Mac jobs from
+A public repo that needs Apple CI uses a private repository for those jobs,
+or a runner that is not this shared Mac. Never trigger Mac jobs from
 `pull_request_target`.
 
 ### Things that are free on a hosted runner and are not here
@@ -214,6 +225,12 @@ you push.** CI is the last check, not where you iterate.
      a compile.
 
   CI is separate from this list: its jobs follow the `runs-on` switch below.
+- **Not as the runner user.** Upload cleanup deletes Apple Development
+  certificates and provisioning profiles that appear in the runner account's
+  login keychain and profile folders while that job holds the lock. Development
+  builds use a different macOS user. Signing as the runner user, including
+  Xcode automatic signing, puts certificates where the next upload will revoke
+  and delete them.
 - **Use your own worktree, never the runner's `_work`.** Run
   `git worktree add --track -b <branch> <repo>/.worktrees/<branch> origin/<branch>`
   (or `git worktree add <repo>/.worktrees/<branch> <branch>` if the local
@@ -251,7 +268,8 @@ Trim CI as well, so the final check stays cheap:
 ## Security rules
 
 - Private repos only, through the runner group. On a public repo, any fork PR
-  is code execution on your Mac.
+  is code execution on your Mac, and a workflow `if:` cannot prevent it
+  (see "Public repositories").
 - Never trigger self-hosted jobs from `pull_request_target`, and keep
   `permissions:` minimal per job.
 - Secrets reach the runner process environment. Anything a job writes outside
@@ -271,7 +289,9 @@ Trim CI as well, so the final check stays cheap:
 - A runner shows **Offline** after a reboot without auto-login, after the
   user logs out, or after macOS updates. Jobs then queue silently: point the
   repo variable at another self-hosted Mac's labels, or fix the Mac. Never
-  switch to GitHub-hosted macOS runners.
+  switch to GitHub-hosted macOS runners. If `MACOS_RUNS_ON` is still a hosted
+  label from the old fallback, delete it: workflows ignore a value that does
+  not contain `self-hosted`.
 
 ## Done when
 
@@ -282,6 +302,7 @@ Trim CI as well, so the final check stays cheap:
   key file or simulator behind.
 - No workflow asks for a GitHub-hosted macOS label:
   `grep -rnE 'macos-(latest|[0-9])' .github/workflows` finds nothing.
-- Pointing the repo variable at another Mac's labels runs the same jobs there.
+- Pointing the repo variable at another self-hosted Mac's labels runs the same
+  jobs there. A value without `self-hosted` does not run them on a hosted runner.
 - iOS changes are built and tested on the Mac before they are pushed; draft
   PRs run build and unit tests only.

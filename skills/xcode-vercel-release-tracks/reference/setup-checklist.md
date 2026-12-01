@@ -29,8 +29,11 @@ production URLs.
 - [ ] **Self-hosted Mac runner** (once per org): the upload job runs only on
       the team's self-hosted Apple silicon Macs, never on GitHub-hosted macOS
       runners. The repo must be in the runner group that serves them; set it
-      up with the `self-hosted-macos-runner` skill. `MACOS_RUNS_ON` (JSON)
-      narrows the labels.
+      up with the `self-hosted-macos-runner` skill. `MACOS_RUNS_ON` (a JSON
+      array) narrows the labels only when it contains `self-hosted`. Delete a
+      leftover hosted value such as `macos-26`; it is ignored. The Mac needs
+      Node 20 or newer (`brew install node`); the workflow also installs Node 22
+      before it signs.
 - [ ] Optional: ruleset on `release/*` so only the App pushes them.
 
 ## App Store Connect (apple track)

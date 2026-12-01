@@ -4,7 +4,7 @@ description: Set up semantic-versioned releases for an Xcode app shipped through
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # xcode-vercel-release-tracks
@@ -175,11 +175,15 @@ when the monorepo itself does not exist yet.
   builds by version and run start time.
 - **"Your account has reached the maximum number of certificates":** an
   upload can make Xcode create a new Apple Development certificate on the
-  self-hosted Mac. Each upload job in `testflight.yml` holds the Mac's signing
-  lock, records the keychain's certificates when it takes the lock, and at the
-  end revokes and deletes only the ones added since, pass or fail, matched by
-  serial number, so a parallel platform job, another repository on the same
-  Apple team, or a certificate already on the Mac keeps its own. A backlog from
+  self-hosted Mac, as its own macOS user. Each upload job in `testflight.yml`
+  holds the Mac's signing lock, records the keychain and provisioning profiles
+  only when those reads succeed, and after archive and export revokes and
+  deletes only the certificates and profiles added since that baseline, matched
+  by serial number. A failed snapshot records nothing, and cleanup then does
+  not revoke or delete. A parallel platform job is queued rather than started
+  beside it; another repository on the same Apple team keeps its own
+  certificate, and so does one already on the Mac. Development builds do not
+  sign as the runner user, so they are not in that keychain. A backlog from
   before that, or a job whose clean-up warned, is cleared with Actions → Apple
   certificates: run it with *apply* off to see the list, then on while no
   repository on the team is uploading (it revokes every CI-made certificate on

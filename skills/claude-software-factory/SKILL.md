@@ -4,7 +4,7 @@ description: Run a software project as a factory of two AI agents — one acting
 metadata:
   author: stealth-factory
   co-author: wiiiimm
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # claude-software-factory

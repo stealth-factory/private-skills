@@ -1,0 +1,132 @@
+# Vercel preview cleanup. Template from the vercel-neon-preview-cleanup skill.
+#
+# When a branch is deleted (GitHub deletes a PR's branch when it merges), sweep:
+# delete the preview deployments of EVERY branch that no longer exists (the one
+# just deleted and any left over from before), up to 100 per run; the next run
+# picks up the rest. It covers every Vercel project built from this repo, found
+# by repo URL on each run, so a new app is covered without editing this file.
+# A Vercel deployment is immutable, so each push leaves one more behind, and
+# deleting the branch removes none of them.
+#
+# This also cleans up Neon. The Vercel-managed Neon integration (Marketplace)
+# gives each previewed branch a Neon branch `preview/<git-branch>`, and deletes
+# it only once the LAST Vercel deployment of that git branch is deleted.
+#
+# Runs from the default branch: by the time `delete` fires, the branch is gone.
+# You cannot test the `delete` path from a feature branch; use Run workflow with
+# dry_run (the default for a manual run) instead.
+#
+# Needs:
+#   secrets.VERCEL_TOKEN  a Vercel token scoped to the team, allowed to list
+#                         projects and delete deployments (org secret is fine).
+#                         Without it every run skips with a notice.
+#   vars.VERCEL_TEAM_ID   the team ID (team_...). Not a secret.
+name: Vercel preview cleanup
+
+on:
+  delete:                      # NOTE: the delete event supports NO branch filter.
+  # Deliberately NO pull_request_target: it runs with secrets in the base repo's
+  # context. Fork PR previews are collected by the daily sweep instead.
+  schedule:
+    - cron: '17 20 * * *'      # daily sweep (UTC); pick a quiet hour
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to clean (blank = sweep every deleted branch)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Log without deleting'
+        type: boolean
+        default: true
+
+concurrency:
+  # One run at a time: every run is a full sweep, so a queued one covers any
+  # branch deleted meanwhile, and two at once would race on the rate limit.
+  group: vercel-preview-cleanup
+  cancel-in-progress: false    # a half-finished sweep is worse than a redundant one
+
+permissions: {}
+
+env:
+  # Not a secret. Set the repo (or org) variable VERCEL_TEAM_ID. The projects
+  # are found by repo URL in the setup job.
+  VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+
+jobs:
+  setup:
+    # The delete event fires for tags too.
+    if: github.event_name != 'delete' || github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      project_ids: ${{ steps.check.outputs.project_ids }}
+      team_id: ${{ env.VERCEL_TEAM_ID }}
+    steps:
+      - id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          if [ -z "$VERCEL_TEAM_ID" ]; then
+            echo "::error::Set the VERCEL_TEAM_ID repo or org variable (team_...)."
+            exit 1
+          fi
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::VERCEL_TOKEN is not set, so no previews were deleted."
+            exit 0
+          fi
+          # Every project in the team whose Git repo is this one, including
+          # any app added later. A project linked to another repo never
+          # matches, so its previews are safe.
+          BODY="$(curl -fsS --retry 3 -G -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            --data-urlencode "teamId=${VERCEL_TEAM_ID}" \
+            --data-urlencode "repoUrl=${REPO_URL}" \
+            --data-urlencode "limit=100" \
+            https://api.vercel.com/v10/projects)"
+          IDS="$(jq -r '[.projects[].id | select(test("^prj_[A-Za-z0-9]+$"))] | join(",")' <<< "$BODY")"
+          NAMES="$(jq -r '[.projects[].name] | join(", ")' <<< "$BODY")"
+          if [ -z "$IDS" ]; then
+            echo "::error::No Vercel project is linked to ${REPO_URL}, so nothing was cleaned."
+            exit 1
+          fi
+          if [ "$(jq -r '.pagination.next // empty' <<< "$BODY")" != "" ]; then
+            echo "::error::More than 100 projects matched ${REPO_URL}; page through them before cleaning."
+            exit 1
+          fi
+          echo "Projects: ${NAMES}"
+          echo "project_ids=${IDS}" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  on-branch-delete:
+    needs: setup
+    if: needs.setup.outputs.ready == 'true' && github.event_name == 'delete'
+    uses: ./.github/workflows/vercel-preview-cleanup-reusable.yml
+    with:
+      project_ids: ${{ needs.setup.outputs.project_ids }}
+      team_id: ${{ needs.setup.outputs.team_id }}
+      branch: ''            # sweep every deleted branch, not only this one
+      dry_run: false
+      protected_branches: 'main,master,develop,dev,staging,production,release/*,hotfix/*,production/*'
+    permissions:
+      contents: read        # verify the deleted branch is gone
+      pull-requests: read   # open PR heads keep their previews
+    secrets:
+      vercel_token: ${{ secrets.VERCEL_TOKEN }}
+
+  sweep:
+    needs: setup
+    if: needs.setup.outputs.ready == 'true' && github.event_name != 'delete'
+    uses: ./.github/workflows/vercel-preview-cleanup-reusable.yml
+    with:
+      project_ids: ${{ needs.setup.outputs.project_ids }}
+      team_id: ${{ needs.setup.outputs.team_id }}
+      branch: ${{ inputs.branch || '' }}
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      protected_branches: 'main,master,develop,dev,staging,production,release/*,hotfix/*,production/*'
+    permissions:
+      contents: read
+      pull-requests: read
+    secrets:
+      vercel_token: ${{ secrets.VERCEL_TOKEN }}

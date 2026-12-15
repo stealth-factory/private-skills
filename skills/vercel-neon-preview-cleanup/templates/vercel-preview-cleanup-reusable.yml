@@ -219,9 +219,9 @@ jobs:
           fi
 
           # Short-lived cache of the branch re-check: a "gone" answer is reused for
-          # the same ref's next deployments for at most REF_TTL seconds, then
-          # checked again, so a branch or fork PR that comes back (for example
-          # while the next project is being listed) keeps its previews.
+          # the same ref's next deployments in the same project for at most
+          # REF_TTL seconds, then checked again, so a branch or fork PR that
+          # comes back keeps its previews. Cleared at the start of each project.
           declare -A REF_OK=() REF_AT=()
           REF_TTL=30
           stop_run=false; stop_reason=""
@@ -230,6 +230,9 @@ jobs:
           for PROJECT_ID in "${PROJECTS[@]}"; do
             [ "$stop_run" = true ] && break
             PROJECT_ID="$(echo "$PROJECT_ID" | tr -d '[:space:]')"; [ -z "$PROJECT_ID" ] && continue
+            # A "gone" answer from an earlier project must not carry into this
+            # one: its listing takes time, and a branch can come back meanwhile.
+            REF_OK=() REF_AT=()
             echo "::group::project ${PROJECT_ID}"
 
             # ---- LIST, paginating to exhaustion -------------------------------

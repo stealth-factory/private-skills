@@ -14,6 +14,10 @@ deployments of deleted branches, so Vercel-managed Neon deletes the matching
 database branches by itself. Built from stealth-factory/ferry-hk, where it took
 a Neon project from 101 branches to 23 in two runs of about 3 minutes each.
 
+For a repo on Vercel without Vercel-managed Neon, with one project and a small
+backlog, the public sibling skill `vercel-preview-cleanup` may be enough:
+`npx skills@1.5.23 add stealth-factory/skills --skill vercel-preview-cleanup`.
+
 ## Why previews and Neon branches pile up
 
 - Vercel keeps **one immutable deployment per push**. Deleting or merging the

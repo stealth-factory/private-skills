@@ -237,12 +237,12 @@ ever be committed.
 
 ## Consuming this repo elsewhere
 
-`npx skills add` **git-clones** the source. This repo is public, so no GitHub
-sign-in is needed:
+`npx skills add` **git-clones** the source. This repo is public, so the
+HTTPS form needs no GitHub sign-in:
 
 ```bash
 npx skills@1.5.23 add stealth-factory/private-skills
-npx skills@1.5.23 add git@github.com:stealth-factory/private-skills.git   # or SSH directly
+npx skills@1.5.23 add git@github.com:stealth-factory/private-skills.git   # or SSH, which needs a key on your GitHub account
 ```
 
 Because it is public, anyone can find and install these skills. Write them with

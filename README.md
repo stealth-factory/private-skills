@@ -29,14 +29,14 @@ only when the skill is relevant.
 
 ## Install
 
-`npx skills add` git-clones the source. The repo is public, so no GitHub sign-in
-is needed:
+`npx skills add` git-clones the source. The repo is public, so the default
+HTTPS install needs no GitHub sign-in:
 
 ```bash
 # Interactive — pick which skills (and which agents) to install:
 npx skills@1.5.23 add stealth-factory/private-skills
 
-# Or clone over SSH:
+# Or clone over SSH (needs an SSH key on your GitHub account):
 npx skills@1.5.23 add git@github.com:stealth-factory/private-skills.git
 
 # A specific skill:

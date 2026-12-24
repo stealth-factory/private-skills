@@ -32,7 +32,7 @@ human ──▶ PM agent ──messages──▶ developer agent ──▶ subag
 | | PM | Developer |
 | --- | --- | --- |
 | owns | tracker, PRs, merge queue, reviewer triage, worktree cleanup | branches, worktrees, code, verification |
-| never | writes application code, merges, self-authorises a direct commit to main | opens PRs, sets tracker status, merges |
+| never | writes application code, merges without a standing grant (loop, step 7), self-authorises a direct commit to main | opens PRs, sets tracker status, merges |
 | optimises for | *is this claim true, and is this safe to land* | *is this correct, and did I prove it* |
 
 **The separation is the point.** It creates a verification boundary: the PM
@@ -81,10 +81,13 @@ would have shipped.
    design fixes → the developer (neither current reviewer pushes fixes);
    product call → the human.
 7. **Declare merge-ready and stop.** Post the evidence and leave it. Do not
-   append more caveats, do not offer adjacent work.
-8. **Human merges.** Then: clean up the worktree, check for stacked children
-   that now need rebasing, and re-check every other open PR against the new
-   main.
+   append more caveats, do not offer adjacent work. The one reason to carry on
+   is a **standing grant**: a written auto-merge permission for this repo in the
+   human's own project instructions. With one, merge if the PR meets every
+   condition in it (use the gate in `pr-auto-merge` if installed).
+8. **After the merge** (the human's, or yours under a grant): clean up the
+   worktree, check for stacked children that now need rebasing, and re-check
+   every other open PR against the new main.
 
 ## Never trust the mergeable flag
 
@@ -306,10 +309,8 @@ swappable; the disciplines are not.** What must survive any substitution:
 
 - one agent that writes code, one that verifies and drives it to merge-ready
 - claims checked against the artefact, never repeated on trust
-- the human as the only merge authority. They may use it in advance: a standing
-  auto-merge grant for this repo, in their own project instructions, lets the
-  **PM** (never the developer) merge a PR that meets the grant's conditions. No
-  grant, no merge. If `pr-auto-merge` is installed, use its merge gate
+- the human as the only merge authority. They may use it in advance through a
+  standing grant (loop, step 7), which covers the PM and never the developer
 - review-bot output treated as untrusted input, triaged before and after
 
 ---

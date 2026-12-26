@@ -1,13 +1,24 @@
 # Stealth Company — Private Agent Skills
 
-> _The public repo is the set of skills we're happy for anyone to have. This is
-> the set that only makes sense inside the studio._
+> [!IMPORTANT]
+> **This repo is public by design. It has not been exposed by mistake.**
+> "Private" means the skills are written for our own use: they are closely
+> tailored to the tools and workflow we use in the studio. It does not mean the
+> repo is secret.
+>
+> **It must never contain secrets or sensitive information.** That means no keys,
+> tokens, passwords, customer or personal data, or internal hostnames. Treat
+> everything committed here as readable by anyone, permanently.
 
-The **private** half of our [skills.sh](https://www.skills.sh)-compatible **agent
+> _[`stealth-factory/skills`](https://github.com/stealth-factory/skills) is the
+> set of skills meant for anyone to use. This is the set tailored to how our
+> studio works._
+
+The **studio-specific** half of our [skills.sh](https://www.skills.sh)-compatible **agent
 skills** — reusable, on-demand context and instructions for AI coding agents
 (Claude Code, Codex, Cursor, and other skills.sh-compatible agents).
 
-Its public sibling lives at
+Its general-purpose sibling lives at
 [`stealth-factory/skills`](https://github.com/stealth-factory/skills), and **those
 skills are installed into this repo**, so an agent working here sees both sets at
 once.
@@ -18,16 +29,14 @@ only when the skill is relevant.
 
 ## Install
 
-This repo is **private**, and `npx skills add` git-clones its source — so the
-machine installing it needs access:
+`npx skills add` git-clones the source. The repo is public, so the default
+HTTPS install needs no GitHub sign-in:
 
 ```bash
-gh auth setup-git                                   # once, so git can clone over HTTPS
-
 # Interactive — pick which skills (and which agents) to install:
 npx skills@1.5.23 add stealth-factory/private-skills
 
-# Or point at SSH directly, no gh setup needed:
+# Or clone over SSH (needs an SSH key on your GitHub account):
 npx skills@1.5.23 add git@github.com:stealth-factory/private-skills.git
 
 # A specific skill:
@@ -41,8 +50,9 @@ Pin `@1.5.23` — flag behaviour in [`AGENTS.md`](./AGENTS.md) was verified
 against that release. Manage installed skills with `npx skills@1.5.23 list`,
 `npx skills@1.5.23 update`, and `npx skills@1.5.23 remove`.
 
-> Private repos are **not** indexed by skills.sh search or the leaderboard. That
-> is the trade: shareable with the team, not publicly discoverable.
+> These skills assume our own tools and conventions. If you are not in the studio,
+> [`stealth-factory/skills`](https://github.com/stealth-factory/skills) is
+> probably the set you want.
 
 ## Skills
 
@@ -92,6 +102,6 @@ Then fill in the frontmatter + body, re-run the relink loop from
 
 ## License
 
-**Proprietary — internal to Stealth Company. All rights reserved.** Not licensed
-for redistribution. (The public sibling repo is MIT; this one deliberately is
-not.)
+**Proprietary — © Stealth Company. All rights reserved.** Being publicly readable
+does not make this repo open source: it is not licensed for redistribution.
+(`stealth-factory/skills` is MIT; this one deliberately is not.)

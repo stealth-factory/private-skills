@@ -2,32 +2,46 @@
 
 Instructions for AI agents (and humans) authoring skills in this repository.
 
+## Public by design: never commit secrets
+
+**This repo is public on GitHub, on purpose.** "Private" in its name means the
+skills are tailored to our own use, not that the repo is secret.
+
+- **Never commit secrets or sensitive information**, in any file, commit message,
+  branch name or PR: no credentials, tokens, private keys, passwords, customer or
+  personal data, internal hostnames or private network addresses. Use obvious
+  placeholders instead.
+- **Treat every push as permanent publication**, including pushes to a branch.
+  Deleting it later does not undo it.
+- **If you find something sensitive here**, tell the human straight away and
+  privately. Don't describe it in a public issue or PR. A leaked credential has
+  to be rotated; removing it from the file is not enough.
+- **Don't report the public visibility as a mistake**, and don't change it.
+
 ## What this repo is
 
-The **private** half of the studio's [skills.sh](https://www.skills.sh)-compatible
+The **studio-specific** half of the studio's [skills.sh](https://www.skills.sh)-compatible
 **agent skills**. Each skill is reusable, on-demand context for an AI coding
 agent. One skill = one folder under `skills/` with a `SKILL.md`.
 
-Its public sibling is [`stealth-factory/skills`](https://github.com/stealth-factory/skills),
+Its general-purpose sibling is [`stealth-factory/skills`](https://github.com/stealth-factory/skills),
 whose skills are **installed into this repo** (see below) so both sets are live
 while you work here.
 
 **Project tracking:** [Linear — Skills](https://linear.app/stealth-company/project/skills-2bf14f088070/overview).
 
-### What belongs here rather than in the public repo
+### What belongs here rather than in `stealth-factory/skills`
 
-Public is the default — a skill that would help anyone should go there, because
-public repos are the only ones indexed by skills.sh search and the leaderboard.
-Put a skill **here** when it:
+Both repos are public. `stealth-factory/skills` is the default: a skill that would
+help anyone should go there. Put a skill **here** when it:
 
-- encodes studio-internal process, judgement, or org structure;
-- names clients, private repos, internal hostnames, or infrastructure;
-- is only meaningful against a private codebase;
-- is not ready to be read by strangers yet (draft it here, promote it later).
+- encodes the way our studio works;
+- depends heavily on the particular tools we use;
+- is only useful with our own codebases;
+- is not general enough for others yet (draft it here, promote it later).
 
-**Never** put a credential, token, or private key in a skill in either repo. A
-private repo is access-controlled, not a secret store — it is cloned onto every
-machine that installs from it.
+A skill that only works if it includes something sensitive belongs in **neither**
+repo.
 
 ## Layout
 
@@ -154,8 +168,8 @@ That writes real copies into `.agents/skills/<name>/`, symlinks
 - **`skills-lock.json` is tracked.** It is the record of which public skills this
   repo expects, with a content hash per skill. No absolute paths in it.
 - **The installed copies are ignored, never committed.** Vendoring them would
-  fork the public repo silently: the copies go stale and become
-  indistinguishable from genuinely private skills. Re-run the `add` command above
+  fork `stealth-factory/skills` silently: the copies go stale and become
+  indistinguishable from this repo's own skills. Re-run the `add` command above
   to restore or refresh them. (`npx skills@1.5.23 experimental_install` claims to
   restore from `skills-lock.json` — it is flagged experimental by the CLI itself
   and has not been verified here; the `add` command is the reliable path.)
@@ -223,17 +237,16 @@ ever be committed.
 
 ## Consuming this repo elsewhere
 
-`npx skills add` **git-clones** the source, so a private repo works only if the
-machine is authed to clone it:
+`npx skills add` **git-clones** the source. This repo is public, so the
+HTTPS form needs no GitHub sign-in:
 
 ```bash
-gh auth setup-git                                        # once, for HTTPS
-npx skills@1.5.23 add stealth-factory/private-skills            # then this works
-npx skills@1.5.23 add git@github.com:stealth-factory/private-skills.git   # or SSH directly
+npx skills@1.5.23 add stealth-factory/private-skills
+npx skills@1.5.23 add git@github.com:stealth-factory/private-skills.git   # or SSH, which needs a key on your GitHub account
 ```
 
-Private repos are not indexed by skills.sh search or the leaderboard. That is
-the trade: shareable-with-the-team, not discoverable.
+Because it is public, anyone can find and install these skills. Write them with
+that reader in mind.
 
 ## Branching & pull requests
 
@@ -256,9 +269,9 @@ take a PR).
   consumers resolve skills by repo path, not by that field.
 - Conventional Commits for messages (`feat(skill): …`, `docs: …`, `fix: …`).
 
-## The earned lessons live in the public repo
+## The earned lessons live in `stealth-factory/skills`
 
-The public repo's [`AGENTS.md`](https://github.com/stealth-factory/skills/blob/main/AGENTS.md)
+The `stealth-factory/skills` [`AGENTS.md`](https://github.com/stealth-factory/skills/blob/main/AGENTS.md)
 carries sections this one deliberately does **not** duplicate, because their
 value is that they are *verified against that repo's environment* and a fork of
 them would drift into confident fiction:
